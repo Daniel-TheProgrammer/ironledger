@@ -1,0 +1,113 @@
+# Local development stack. From the repository root:
+#
+#   docker compose -f deploy/compose.yaml up --build
+#
+# Nothing here is reachable from another machine: every published port is bound
+# to the host's loopback interface. Until authentication exists (Phase 3) that
+# is the only exposure Ironledger is allowed to have.
+#
+# If a host port is taken, choose another without editing this file:
+#
+#   IRONLEDGER_API_PORT=18080 docker compose -f deploy/compose.yaml up --build
+
+name: ironledger
+
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  restart: unless-stopped
+
+services:
+  # Generates the database password on first start, so that no credential is
+  # ever committed, not even a development one. It lives in a volume that only
+  # the database and the application mount.
+  secrets:
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    network_mode: none
+    read_only: true
+    restart: "no"
+    entrypoint: ["/bin/sh", "-euc"]
+    command:
+      - |
+        file=/run/secrets/ironledger/ironledger.db.password
+        if [ ! -s "$$file" ]; then
+          head -c 32 /dev/urandom | base64 | tr -d '/+=\n' > "$$file"
+        fi
+        chmod 0444 "$$file"
+    volumes:
+      - secrets:/run/secrets/ironledger
+
+  postgres:
+    <<: *hardening
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    depends_on:
+      secrets:
+        condition: service_completed_successfully
+    # The entrypoint starts as root to prepare the data directory, then drops
+    # to the postgres user. These are the capabilities that step needs.
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    environment:
+      POSTGRES_DB: ironledger
+      POSTGRES_USER: ironledger
+      POSTGRES_PASSWORD_FILE: /run/secrets/ironledger/ironledger.db.password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --data-checksums
+    ports:
+      - "127.0.0.1:${IRONLEDGER_DB_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - secrets:/run/secrets/ironledger:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --username=ironledger --dbname=ironledger"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  app:
+    <<: *hardening
+    build:
+      context: ..
+      dockerfile: app/Dockerfile
+    image: ironledger:local
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      IRONLEDGER_DB_URL: jdbc:postgresql://postgres:5432/ironledger
+      IRONLEDGER_DB_USERNAME: ironledger
+      # Each file in this directory becomes a property named after the file.
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/ironledger/
+      # Inside the container the application must listen on the container's
+      # interface. The loopback restriction is applied by the port bindings below.
+      SERVER_ADDRESS: 0.0.0.0
+      MANAGEMENT_SERVER_ADDRESS: 0.0.0.0
+    ports:
+      - "127.0.0.1:${IRONLEDGER_API_PORT:-8080}:8080"
+      - "127.0.0.1:${IRONLEDGER_MANAGEMENT_PORT:-9090}:9090"
+    user: "65532:65532"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    volumes:
+      - secrets:/run/secrets/ironledger:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 768M
+          pids: 512
+
+volumes:
+  postgres-data:
+  secrets:
