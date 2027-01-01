@@ -1,0 +1,8 @@
+# Every change is reviewed by the maintainer.
+*                   @Daniel-TheProgrammer
+
+# The pipeline and the deployment configuration decide what runs and with which
+# rights. Changes here deserve the closest look.
+/.github/           @Daniel-TheProgrammer
+/deploy/            @Daniel-TheProgrammer
+/app/Dockerfile     @Daniel-TheProgrammer
