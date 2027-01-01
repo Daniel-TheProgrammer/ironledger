@@ -1,0 +1,23 @@
+# Blocks a pull request that introduces a vulnerable or unacceptably licensed
+# dependency. Applies to every scope: a compromised test or build dependency
+# runs with the same access as production code in CI.
+fail-on-severity: high
+fail-on-scopes:
+  - runtime
+  - development
+  - unknown
+
+# Copyleft and source-available licences that are incompatible with shipping
+# Ironledger as a closed service.
+deny-licenses:
+  - AGPL-1.0-only
+  - AGPL-1.0-or-later
+  - AGPL-3.0-only
+  - AGPL-3.0-or-later
+  - GPL-2.0-only
+  - GPL-3.0-only
+  - GPL-3.0-or-later
+  - SSPL-1.0
+  - BUSL-1.1
+
+comment-summary-in-pr: never
