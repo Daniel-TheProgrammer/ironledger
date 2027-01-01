@@ -1,0 +1,37 @@
+# Build output
+target/
+*.class
+*.jar
+
+# Maven (the wrapper is script-only, so no wrapper JAR is ever committed)
+.flattened-pom.xml
+dependency-reduced-pom.xml
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.factorypath
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local configuration and secrets. Nothing secret belongs in Git.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+
+# Logs and test output
+*.log
+logs/
+
+# Local tooling
+.claude/
