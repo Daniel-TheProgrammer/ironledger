@@ -57,7 +57,7 @@ class IronledgerApplicationIT {
   }
 
   @Test
-  void isReadyOnlyWhenTheDatabaseAnswers() throws Exception {
+  void isReadyWhenTheDatabaseAnswers() throws Exception {
     HttpResponse<String> response = get(managementPort, "/actuator/health/readiness");
 
     assertThat(response.statusCode()).isEqualTo(200);
