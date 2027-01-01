@@ -1,0 +1,13 @@
+title = "Ironledger secret scanning"
+
+# Everything Gitleaks detects by default, plus Ironledger's own credentials.
+[extend]
+useDefault = true
+
+# Merchant API keys carry a fixed prefix precisely so that scanners can find
+# them: ilk_test_ or ilk_live_, followed by 256 bits of base62 randomness.
+[[rules]]
+id = "ironledger-api-key"
+description = "Ironledger merchant API key"
+regex = '''\bilk_(?:test|live)_[0-9A-Za-z]{43}\b'''
+keywords = ["ilk_test_", "ilk_live_"]
