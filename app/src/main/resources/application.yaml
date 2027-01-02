@@ -14,6 +14,11 @@ spring:
       pool-name: ironledger
       maximum-pool-size: 10
       connection-timeout: 3000
+  flyway:
+    # Migrations need the schema owner's credentials, and the running
+    # application never holds those. They run as a separate step with their own
+    # role: see the migrate service in deploy/compose.yaml.
+    enabled: false
   lifecycle:
     timeout-per-shutdown-phase: 20s
 
