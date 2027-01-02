@@ -20,9 +20,13 @@ x-hardening: &hardening
   restart: unless-stopped
 
 services:
-  # Generates the database password on first start, so that no credential is
-  # ever committed, not even a development one. It lives in a volume that only
-  # the database and the application mount.
+  # Generates the database passwords on first start, so that no credential is
+  # ever committed, not even a development one. Each consumer mounts only the
+  # volume that holds its own password:
+  #
+  #   secrets-postgres  the superuser, plus both role passwords to create the roles
+  #   secrets-migrator  the schema owner, for the migrate step
+  #   secrets-app       the unprivileged role the application runs as
   secrets:
     image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
     security_opt:
@@ -35,13 +39,23 @@ services:
     entrypoint: ["/bin/sh", "-euc"]
     command:
       - |
-        file=/run/secrets/ironledger/ironledger.db.password
-        if [ ! -s "$$file" ]; then
-          head -c 32 /dev/urandom | base64 | tr -d '/+=\n' > "$$file"
-        fi
-        chmod 0444 "$$file"
+        generate() {
+          if [ ! -s "$$1" ]; then
+            head -c 32 /dev/urandom | base64 | tr -d '/+=\n' > "$$1"
+          fi
+          chmod 0444 "$$1"
+        }
+        generate /run/secrets/postgres/superuser.password
+        generate /run/secrets/postgres/migrator.password
+        generate /run/secrets/postgres/app.password
+        # Spring reads each file as a property named after the file.
+        cp /run/secrets/postgres/migrator.password /run/secrets/migrator/ironledger.db.password
+        cp /run/secrets/postgres/app.password /run/secrets/app/ironledger.db.password
+        chmod 0444 /run/secrets/migrator/ironledger.db.password /run/secrets/app/ironledger.db.password
     volumes:
-      - secrets:/run/secrets/ironledger
+      - secrets-postgres:/run/secrets/postgres
+      - secrets-migrator:/run/secrets/migrator
+      - secrets-app:/run/secrets/app
 
   postgres:
     <<: *hardening
@@ -59,23 +73,30 @@ services:
       - SETUID
     environment:
       POSTGRES_DB: ironledger
-      POSTGRES_USER: ironledger
-      POSTGRES_PASSWORD_FILE: /run/secrets/ironledger/ironledger.db.password
+      # The superuser creates the two roles on first start and is not used again.
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres/superuser.password
       POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --data-checksums
     ports:
       - "127.0.0.1:${IRONLEDGER_DB_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql
-      - secrets:/run/secrets/ironledger:ro
+      - secrets-postgres:/run/secrets/postgres:ro
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready --username=ironledger --dbname=ironledger"]
+      test: ["CMD-SHELL", "pg_isready --username=postgres --dbname=ironledger"]
       interval: 5s
       timeout: 3s
       retries: 12
       start_period: 10s
 
-  app:
+  # Applies the schema migrations as the schema owner, then exits. It is the
+  # application image started with Flyway on and no web server, so the only
+  # process that ever holds the owner's password is gone before the
+  # application starts.
+  migrate:
     <<: *hardening
+    restart: "no"
     build:
       context: ..
       dockerfile: app/Dockerfile
@@ -85,9 +106,32 @@ services:
         condition: service_healthy
     environment:
       IRONLEDGER_DB_URL: jdbc:postgresql://postgres:5432/ironledger
-      IRONLEDGER_DB_USERNAME: ironledger
+      IRONLEDGER_DB_USERNAME: ironledger_migrator
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/migrator/
+      SPRING_FLYWAY_ENABLED: "true"
+      SPRING_MAIN_WEB_APPLICATION_TYPE: none
+    user: "65532:65532"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    volumes:
+      - secrets-migrator:/run/secrets/migrator:ro
+
+  app:
+    <<: *hardening
+    build:
+      context: ..
+      dockerfile: app/Dockerfile
+    image: ironledger:local
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      IRONLEDGER_DB_URL: jdbc:postgresql://postgres:5432/ironledger
+      # Can add ledger history and cannot change it. See SECURITY.md.
+      IRONLEDGER_DB_USERNAME: ironledger_app
       # Each file in this directory becomes a property named after the file.
-      SPRING_CONFIG_IMPORT: configtree:/run/secrets/ironledger/
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/app/
       # Inside the container the application must listen on the container's
       # interface. The loopback restriction is applied by the port bindings below.
       SERVER_ADDRESS: 0.0.0.0
@@ -100,7 +144,7 @@ services:
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=64m
     volumes:
-      - secrets:/run/secrets/ironledger:ro
+      - secrets-app:/run/secrets/app:ro
     deploy:
       resources:
         limits:
@@ -110,4 +154,6 @@ services:
 
 volumes:
   postgres-data:
-  secrets:
+  secrets-postgres:
+  secrets-migrator:
+  secrets-app:
