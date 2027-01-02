@@ -2,6 +2,7 @@ package dev.ironledger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.ironledger.testing.PostgresBacked;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -13,31 +14,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * Starts the whole application against a real PostgreSQL and checks what Phase 0 promises: it runs,
  * it reports its health on the internal port only, and it leaks nothing in error responses.
  */
-@Testcontainers
 @SpringBootTest(
     webEnvironment = WebEnvironment.RANDOM_PORT,
     properties = "management.server.port=0")
-class IronledgerApplicationIT {
-
-  @Container
-  static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18-alpine");
-
-  @DynamicPropertySource
-  static void database(DynamicPropertyRegistry registry) {
-    registry.add("ironledger.db.url", POSTGRES::getJdbcUrl);
-    registry.add("ironledger.db.username", POSTGRES::getUsername);
-    registry.add("ironledger.db.password", POSTGRES::getPassword);
-  }
+class IronledgerApplicationIT extends PostgresBacked {
 
   private final HttpClient http =
       HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();

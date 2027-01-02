@@ -11,6 +11,7 @@ new record that supersedes the old one.
 | [3](0003-stored-balances-beside-immutable-postings.md)      | Stored balances beside immutable postings             | Accepted |
 | [4](0004-transactional-outbox.md)                           | Transactional outbox instead of publishing directly   | Accepted |
 | [5](0005-ed25519-request-signatures-for-merchants.md)       | Ed25519 request signatures for merchants              | Accepted |
+| [6](0006-separate-roles-and-a-migration-step.md)            | Separate database roles, and migrations as their own step | Accepted |
 
 ## Writing a new record
 
