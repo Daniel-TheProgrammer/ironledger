@@ -41,6 +41,7 @@ branches.
 | Dependencies    | Dependency review blocks new high-severity vulnerabilities and denied licences.           |
 | Code            | CodeQL with the extended security queries, on pull requests and weekly.                   |
 | CI              | Actions pinned to commit SHAs. Read-only tokens by default. No secrets for fork PRs.      |
+| Database        | The application connects as a role that can add ledger history and cannot change it.      |
 | Images          | Distroless, non-root, base pinned by digest, scanned by Trivy on pull requests and nightly. |
 | Releases        | Signed with Cosign keyless signing, with a CycloneDX SBOM and build provenance attached.  |
 

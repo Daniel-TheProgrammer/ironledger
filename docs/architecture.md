@@ -58,6 +58,29 @@ its `package-info.java`, and `ModularityTests` fails the build on anything else.
 Configuration comes from the environment. Secrets come from files or Vault, never from Git, image
 layers or command-line arguments.
 
+## Ledger
+
+Every movement of money is a journal entry with two or more postings. Within one entry, debits equal
+credits in each currency. Nothing is ever edited: a mistake is corrected by a reversing entry.
+
+| Piece                 | What it does                                                                         |
+| --------------------- | ------------------------------------------------------------------------------------ |
+| `Money`               | `long` minor units of one currency, with exact arithmetic                            |
+| `NewJournalEntry`     | Cannot be constructed unless it balances                                             |
+| `LedgerService`       | `post` and `reverse`, in the caller's transaction, under ordered balance-row locks    |
+| `LedgerIntegrity`     | Checks the invariants; rebuilds stored balances from postings                        |
+| Deferred trigger      | Rejects an unbalanced entry at commit, even if the Java checks are bypassed          |
+| Database grants       | The application role can insert history and cannot update or delete it               |
+
+A balance is stored on its account's normal side: credits increase a wallet, which is a liability,
+and debits increase the bank settlement account, which is an asset. See
+[ADR 3](adr/0003-stored-balances-beside-immutable-postings.md) and
+[ADR 6](adr/0006-separate-roles-and-a-migration-step.md).
+
+One limit is deliberate for now: every posting updates its accounts' balances synchronously, system
+accounts included. Busy system accounts will serialize postings, and Phase 7 measures and removes
+that bottleneck.
+
 ## Delivery phases
 
 | Phase                       | Result                                                   | Release |

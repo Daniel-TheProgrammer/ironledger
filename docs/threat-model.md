@@ -44,7 +44,7 @@ place where an outsider picks where our server connects, and it is treated accor
 | Threat                       | Example                                         | Main controls                                                              | Phase | Status  |
 | ---------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------- | ----- | ------- |
 | Supply chain                 | A hijacked dependency or CI action              | Pinned SHAs and digests, scanning, SBOM, signed images                     | 0     | In place |
-| Ledger tampering             | A stolen app credential edits history           | Insert-only database grants, hash-chained audit trail                      | 1, 3  | Planned |
+| Ledger tampering             | A stolen app credential edits history           | Insert-only database grants (in place), hash-chained audit trail (Phase 3) | 1, 3  | Partly  |
 | Race abuse                   | 100 parallel withdrawals of one balance         | Ordered row locks, database balance floor                                  | 2     | Planned |
 | Broken object access         | Customer A reads B's wallet by changing an ID   | Ownership check in the service, row-level security, generated access tests | 3     | Planned |
 | Replay                       | A captured payment request is sent again        | Signature with timestamp and nonce, idempotency key                        | 3     | Planned |
@@ -74,10 +74,31 @@ application that serves a health endpoint.
 | Error responses leak internals                    | Stack traces, exception names and messages are never rendered                                    |
 | Tests pass on a database that behaves differently | In-memory databases are banned by the build; tests use PostgreSQL 18 in Testcontainers            |
 
+## Phase 1: the ledger
+
+The ledger has no endpoints yet. What it adds is data worth attacking and a database role that an
+attacker might come to control.
+
+| Risk                                                 | Control                                                                                     |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| A bug posts an entry that does not balance           | The entry type cannot be constructed unbalanced; a deferred trigger checks again at commit   |
+| A stolen application credential rewrites history     | The application role has no `UPDATE`, `DELETE` or `TRUNCATE` on entries or postings          |
+| The application role changes the schema or a trigger | It owns nothing, cannot create objects, and is neither superuser nor `BYPASSRLS`             |
+| The migration credential leaks from the application  | The application never holds it: migrations run as a separate short-lived step                |
+| A posting lands in the wrong currency                | Checked in Java; a composite foreign key enforces it in the database                         |
+| A wallet is overdrawn                                | Checked under a row lock; a `CHECK` constraint enforces the floor in the database            |
+| The same event is posted twice                       | A unique constraint on entry type and reference                                              |
+| An amount overflows and wraps                        | Exact arithmetic: overflow raises an error and the transaction rolls back                    |
+| A stored balance drifts from its postings            | The invariant checker reports it; the rebuild restores it from postings                      |
+| A database password is committed or logged           | Generated on first start into volumes; each container mounts only its own                    |
+
 ## Accepted for now
 
-- **The local database user is a superuser.** Phase 1 introduces separate migration and application
-  roles, with insert-only grants on ledger history.
+- **The application can overwrite stored balances.** Posting has to update them. They are derived
+  from postings, so the invariant checker detects a wrong balance and the rebuild corrects it, but
+  nothing runs that check on a schedule until Phase 7 adds alerting.
+- **The hash-chained audit trail is not there yet.** Until Phase 3, the database grants are the
+  only control against rewriting ledger history.
 - **The API has no authentication.** It has no endpoints either, and listens on loopback only. Phase
   3 adds identity before anything is deployed.
 - **No second reviewer.** With one maintainer, required checks stand in for a second approval.

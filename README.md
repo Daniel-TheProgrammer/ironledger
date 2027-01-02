@@ -15,8 +15,9 @@ Ironledger moves no real money and accepts no real card data. It is engineered a
 
 ## Status
 
-**Phase 0, Foundation.** The repository, the delivery pipeline and an empty, hardened application
-that starts and reports its health. There are no business endpoints yet. The
+**Phase 1, Ledger core.** A double-entry ledger that PostgreSQL guards independently of the Java
+code: unbalanced entries are rejected at commit, and the application's database role cannot change
+history. There are no business endpoints yet; those start with transfers in Phase 2. The
 [delivery phases](docs/architecture.md#delivery-phases) list what comes next.
 
 ## Run it
@@ -27,7 +28,8 @@ The only requirement is Docker.
 docker compose -f deploy/compose.yaml up --build
 ```
 
-That builds the image, generates a database password, and starts PostgreSQL 18 and the application.
+That builds the image, generates the database passwords, starts PostgreSQL 18, applies the schema
+migrations and then starts the application.
 Then:
 
 ```sh
@@ -48,7 +50,9 @@ IRONLEDGER_API_PORT=18080 IRONLEDGER_DB_PORT=15432 docker compose -f deploy/comp
 ```
 
 Stop it with `docker compose -f deploy/compose.yaml down`. Add `--volumes` to also delete the
-database and its generated password.
+database and its generated passwords.
+
+Upgrading from v0.1: the database roles changed, so run `down --volumes` once before starting.
 
 ## Build and test
 
@@ -67,9 +71,9 @@ build, because they do not reproduce PostgreSQL's locking, deferred triggers or 
 To run the application from an IDE against the Compose database:
 
 ```sh
-docker compose -f deploy/compose.yaml up --detach postgres
-export IRONLEDGER_DB_USERNAME=ironledger
-export IRONLEDGER_DB_PASSWORD="$(docker compose -f deploy/compose.yaml exec postgres cat /run/secrets/ironledger/ironledger.db.password)"
+docker compose -f deploy/compose.yaml up --build --detach migrate
+export IRONLEDGER_DB_USERNAME=ironledger_app
+export IRONLEDGER_DB_PASSWORD="$(docker compose -f deploy/compose.yaml exec postgres cat /run/secrets/postgres/app.password)"
 ./mvnw -pl app spring-boot:run
 ```
 
@@ -78,7 +82,7 @@ export IRONLEDGER_DB_PASSWORD="$(docker compose -f deploy/compose.yaml exec post
 ```
 .github/            workflows (ci, codeql, release, nightly), Dependabot, code owners
 app/                the Spring Boot application, one package per module
-deploy/             Compose file; Helm chart and policies from Phase 7
+deploy/             Compose file and database role setup; Helm chart and policies from Phase 7
 docs/               architecture, threat model, decision records
 ```
 
