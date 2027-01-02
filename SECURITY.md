@@ -56,12 +56,12 @@ IMAGE=ghcr.io/daniel-theprogrammer/ironledger:0.1.0
 
 cosign verify "$IMAGE" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp '^https://github\.com/Daniel-TheProgrammer/ironledger/\.github/workflows/release\.yml@refs/tags/v'
+  --certificate-identity-regexp '^https://github[.]com/Daniel-TheProgrammer/ironledger/[.]github/workflows/release[.]yml@refs/tags/v'
 
 # The SBOM attached to the image
 cosign verify-attestation "$IMAGE" --type cyclonedx \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp '^https://github\.com/Daniel-TheProgrammer/ironledger/\.github/workflows/release\.yml@refs/tags/v'
+  --certificate-identity-regexp '^https://github[.]com/Daniel-TheProgrammer/ironledger/[.]github/workflows/release[.]yml@refs/tags/v'
 
 # Build provenance: which commit and workflow produced it
 gh attestation verify "oci://$IMAGE" --repo Daniel-TheProgrammer/ironledger
