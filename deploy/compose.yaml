@@ -24,7 +24,7 @@ services:
   # ever committed, not even a development one. It lives in a volume that only
   # the database and the application mount.
   secrets:
-    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -45,7 +45,7 @@ services:
 
   postgres:
     <<: *hardening
-    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
     depends_on:
       secrets:
         condition: service_completed_successfully
