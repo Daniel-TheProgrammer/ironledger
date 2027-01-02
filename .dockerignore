@@ -1,0 +1,7 @@
+# Allow-list: the build context contains only what the image build reads.
+*
+!mvnw
+!pom.xml
+!.mvn/
+!app/pom.xml
+!app/src/
